@@ -1,0 +1,32 @@
+specVersion: "3.0"
+metadata:
+  name: zaqo.ui5
+type: application
+framework:
+  name: SAPUI5
+  version: "1.120.53"
+  libraries:
+    - name: sap.f
+    - name: sap.m
+    - name: sap.ui.core
+    - name: sap.ui.export
+    - name: sap.ui.layout
+    - name: sap.ui.table
+    - name: sap.ui.unified
+    - name: themelib_sap_horizon
+builder:
+  resources:
+    excludes:
+      - "/test/**"
+# npm start: the application from webapp + data of an SAP system. The browser asks for the SAP user.
+# The system is set in the file .env (not in git), for example:
+#   UI5_MIDDLEWARE_SIMPLE_PROXY_BASEURI=http://my-sap-host:8000/sap
+#   UI5_MIDDLEWARE_SIMPLE_PROXY_HTTP_HEADERS={"sap-client":"100"}
+server:
+  customMiddleware:
+    - name: ui5-middleware-simpleproxy
+      afterMiddleware: compression
+      mountPath: /sap
+      configuration:
+        baseUri: "http://localhost:8000/sap"
+        removeETag: true

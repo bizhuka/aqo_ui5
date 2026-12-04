@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="UTF-8">
+	<title>AQO UI5 - unit tests</title>
+	<link rel="stylesheet" href="../../resources/sap/ui/thirdparty/qunit-2.css">
+	<script src="../../resources/sap/ui/thirdparty/qunit-2.js"></script>
+	<script>QUnit.config.autostart = false;</script>
+	<script
+		id="sap-ui-bootstrap"
+		src="../../resources/sap-ui-core.js"
+		data-sap-ui-resource-roots='{"zaqo.ui5": "../../"}'
+		data-sap-ui-async="true">
+	</script>
+	<script>
+		sap.ui.require(["zaqo/ui5/test/unit/ValueCodec.qunit", "zaqo/ui5/test/unit/Diff.qunit", "zaqo/ui5/test/unit/OptionList.qunit",
+			"zaqo/ui5/test/unit/Round4.qunit", "zaqo/ui5/test/unit/Round5.qunit"], function () {
+			"use strict";
+			QUnit.start();
+		});
+	</script>
+</head>
+<body>
+	<div id="qunit"></div>
+	<div id="qunit-fixture"></div>
+</body>
+</html>
