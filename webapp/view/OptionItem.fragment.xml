@@ -2,7 +2,8 @@
 	<HBox alignItems="Center" class="zaqoItem">
 		<VBox class="zaqoItemMain">
 			<layoutData><FlexItemData growFactor="1" styleClass="zaqoItemMain"/></layoutData>
-			<HBox class="zaqoItemKey">
+			<HBox class="zaqoItemKey" alignItems="Center">
+				<core:Icon src="sap-icon://puzzle" color="Marker" tooltip="{i18n>badiOption}" visible="{= ${view>IsBadi} === true }" class="sapUiTinyMarginEnd zaqoBadiIcon"/>
 				<Text text="{view>PackageId}" wrapping="false" class="zaqoItemPackage"/>
 				<Text text="{view>OptionId}" wrapping="false" class="zaqoItemOption"/>
 			</HBox>

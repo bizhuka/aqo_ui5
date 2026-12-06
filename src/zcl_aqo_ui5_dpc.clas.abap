@@ -292,8 +292,10 @@ CLASS zcl_aqo_ui5_dpc IMPLEMENTATION.
                                  RESULT data = ls_change-t_value.
         ENDIF.
         IF cs_change-settings_json IS NOT INITIAL.
+          " {"DATA":[settings],"ORDER":[names]}
           CALL TRANSFORMATION id SOURCE XML cs_change-settings_json
-                                 RESULT data = ls_change-t_setting.
+                                 RESULT data  = ls_change-t_setting
+                                        order = ls_change-field_order.
         ENDIF.
       CATCH cx_root INTO DATA(lo_error) ##CATCH_ALL.
         RAISE EXCEPTION TYPE zcx_aqo_ui5 EXPORTING previous = lo_error.

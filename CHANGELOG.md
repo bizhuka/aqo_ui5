@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.1 (2026-12-05)
+
+- **Order of the fields**: drag & drop by the handle of a field in the Technical tab (development client).
+  The Values tab and SAP GUI show the new order.
+- **BAdI options** (`ZCL_AQO_OPTION=>FIND_BADI`) have their own icon in the tree, in the lists and in the title of the option.
+- Locks and conflicts with the name of the user: "The option is locked by Name (LOGIN)".
+  A save after a change of another user (HTTP 409) shows the last change of a value: name, login and date.
+- Core: options are created only by a program run in the development client (SAP GUI, background job or Eclipse ADT
+  `F9` / ABAP Unit). The web editor never creates an option. `ZCL_AQO_OPTION=>CREATE` and `FIND_BADI` read an option once
+  per session, repeated calls use a static cache: no database reads or writes. An option is written only when it is new
+  or its declaration has changed.
+
 ## 0.5.0 (2026-12-04)
 
 - Tabs of an option: Values, Technical, Transport, Info (Info is the last one).

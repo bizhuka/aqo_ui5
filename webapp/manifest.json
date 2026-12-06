@@ -6,7 +6,7 @@
 		"i18n": { "bundleUrl": "i18n/i18n.properties", "supportedLocales": ["", "ru"], "fallbackLocale": "" },
 		"title": "{{appTitle}}",
 		"description": "{{appDescription}}",
-		"applicationVersion": { "version": "0.5.0" },
+		"applicationVersion": { "version": "0.5.1" },
 		"dataSources": {
 			"mainService": {
 				"uri": "/sap/opu/odata/sap/ZAQO_UI5_SRV/",

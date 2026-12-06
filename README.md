@@ -55,6 +55,21 @@ deletion of a field or of an option: in the development client only. There an op
 No stateful BSP is needed: the application is stateless like every Fiori app.
 Opening an option shows a lock of another user (for example in SAP GUI). Save and delete lock the option, check the version
 (another save in the meantime = HTTP 409 "reload"), change and unlock it in one request. Nothing is overwritten.
+Locks show the name and the login of the user. A conflict shows the last change of a value (name, login, date):
+AQO keeps the author of every value, not of a save of the settings.
+
+## Order of the fields
+
+Technical tab, development client: drag a field by its handle. The new order is saved with the next save
+and is the order in the Values tab and in SAP GUI.
+
+## New options
+
+An option is created by the program that uses it (`ZCL_AQO_OPTION=>CREATE`), only in the development client: in SAP GUI,
+in a background job, or in Eclipse ADT (`F9` of a class with `IF_OO_ADT_CLASSRUN`, ABAP Unit) without a dialog.
+In other clients and in the web editor `CREATE` raises `ZCX_AQO_EXCEPTION` for an option that does not exist.
+An option is read once per session; repeated calls of `CREATE` and `FIND_BADI` use a static cache (values per
+declaration type) without database access. It is written only when it is new or its declaration has changed.
 
 ## ADT links
 
@@ -91,7 +106,7 @@ npm run start-local    http://localhost:8087/index.html without SAP (mock servic
 npm start              http://localhost:8086/index.html with the data of an SAP system (see below). The browser asks for the SAP user
 npm test               QUnit
 npm run e2e            the whole scenario in Chrome (npm run e2e -- ru-RU for the Russian texts)
-npm run e2e-features   help, share, tabs, technical settings, field catalog, usages, transports, compare with system, Excel
+npm run e2e-features   help, share, tabs, technical settings, field catalog, order of the fields, usages, transports, compare with system, Excel
 npm run build          dist (test of it: WEBAPP=dist npm run e2e)
 ```
 

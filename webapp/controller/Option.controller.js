@@ -21,9 +21,11 @@ sap.ui.define([
 	"zaqo/ui5/control/UsageDialog",
 	"zaqo/ui5/model/Catalog",
 	"zaqo/ui5/model/Dates",
-	"zaqo/ui5/model/FieldTypes"
+	"zaqo/ui5/model/FieldTypes",
+	"sap/ui/model/Sorter"
 ], function (BaseController, Button, ColumnListItem, HBox, MessageBox, MessageToast, ObjectIdentifier, ObjectStatus, VBox, Icon, Filter,
-	FilterOperator, JSONModel, AdtHelp, CatalogDialog, CellFactory, CompareDialog, HistoryDialog, ShareMenu, UsageDialog, Catalog, Dates, FieldTypes) {
+	FilterOperator, JSONModel, AdtHelp, CatalogDialog, CellFactory, CompareDialog, HistoryDialog, ShareMenu, UsageDialog, Catalog, Dates, FieldTypes,
+	Sorter) {
 	"use strict";
 
 	return BaseController.extend("zaqo.ui5.controller.Option", {
@@ -33,8 +35,23 @@ sap.ui.define([
 			this.getView().setModel(this._model, "view");
 			this.byId("fields").bindItems({
 				path: "opt>/fields",
+				// The order of the Technical tab (drag & drop)
+				sorter: new Sorter("pos"),
 				// 1 line = 1 field: controls depend on the type
 				factory: (sId, oContext) => this._createField(oContext)
+			});
+			// Drag & drop of the order: UI5 cancels the drag while an input has the focus or a text is selected
+			this.byId("tech").addEventDelegate({
+				onmousedown: (oEvent) => {
+					if (!oEvent.target.closest || !oEvent.target.closest(".zaqoDragHandle")) {
+						return;
+					}
+					const oActive = document.activeElement;
+					if (oActive && oActive.matches && oActive.matches("input, textarea")) {
+						oActive.blur();
+					}
+					window.getSelection().removeAllRanges();
+				}
 			});
 			this.getRouter().getRoute("option").attachPatternMatched(this._onMatched, this);
 			this.getOwnerComponent().getEventBus().subscribe("zaqo", "showTab", (sChannel, sEvent, oData) =>
@@ -157,6 +174,29 @@ sap.ui.define([
 		},
 
 		// ------------------------------------------------------------------ technical settings
+
+		/** Drag & drop in the Technical tab: the handle is dragged, the browser shows the whole row */
+		onFieldDragStart: function (oEvent) {
+			let oRow = oEvent.getParameter("target");
+			while (oRow && !oRow.isA("sap.m.ColumnListItem")) {
+				oRow = oRow.getParent();
+			}
+			const oRowDom = oRow && oRow.getDomRef();
+			const oData = oEvent.getParameter("browserEvent").dataTransfer;
+			if (oRowDom && oData && oData.setDragImage) {
+				oData.setDragImage(oRowDom, 16, oRowDom.offsetHeight / 2);
+			}
+		},
+
+		/** Drag & drop in the Technical tab: dragged = the handle, dropped = a row (both have the context of the field) */
+		onFieldDrop: function (oEvent) {
+			const fnIndex = (oItem) => parseInt(oItem.getBindingContext("opt").getPath().split("/")[2], 10);
+			const oDragged = oEvent.getParameter("draggedControl");
+			const oDropped = oEvent.getParameter("droppedControl");
+			if (oDragged && oDropped) {
+				this.getStore().moveField(fnIndex(oDragged), fnIndex(oDropped), oEvent.getParameter("dropPosition") === "After");
+			}
+		},
 
 		onCatalog: function (oEvent) {
 			const oField = oEvent.getSource().getBindingContext("opt").getObject();

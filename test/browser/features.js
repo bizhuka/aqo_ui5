@@ -207,6 +207,27 @@ function unzip(sFile, sName) {
   await p.locator("button[id$='option--save']").click(); await wait(2500);
   ok(!(await store("s.isDirty()")) && JSON.parse(await store("JSON.stringify(s.getModel().getProperty('/fields').find(o => o.name === 'ALT_LAND_TEXT').tech.catalog)"))[0].TABLE_KIND === "H", "catalog: saved", await store("s.getModel().getProperty('/messages')"));
 
+  // ------------------------------------------------ order of the fields: drag & drop (DEV only)
+  const order = () => store("s.getOrder().join(' ')");
+  const firstRow = (sTable) => p.evaluate((s) => sap.ui.core.Element.registry.filter((c) => c.getId().endsWith("option--" + s))[0]
+    .getItems()[0].getBindingContext("opt").getProperty("name"), sTable);
+  const orderBefore = await order();
+  // Only the handle is draggable: the rest of the row (text, inputs) is not
+  ok(await tech("MSG_COUNT").getAttribute("draggable") !== "true" && await tech("MSG_COUNT").locator(".zaqoDragHandle").getAttribute("draggable") === "true", "order: only the handle is draggable");
+  await tech("MSG_COUNT").locator(".zaqoItemDetail").dragTo(tech("MEINS"), { targetPosition: { x: 40, y: 3 } }); await wait(800);
+  ok((await order()) === orderBefore && !(await store("s.isDirty()")), "order: the text of a row is not dragged", await order());
+  // Grab the handle, drop on the upper edge = before. The focus in an input and a selected text do not stop it
+  await tech("MSG_COUNT").locator("input").first().click();
+  ok(await p.evaluate(() => document.activeElement.tagName === "INPUT"), "order: input has the focus");
+  await tech("MSG_COUNT").locator(".zaqoDragHandle").dragTo(tech("MEINS"), { targetPosition: { x: 40, y: 3 } }); await wait(800);
+  ok((await order()).startsWith("MSG_COUNT MEINS EDIT_MASK"), "order: drag & drop", await order());
+  ok(await p.locator("[id$='option--orderChanged']:visible").count() === 1 && await store("s.isDirty()") && (await firstRow("tech")) === "MSG_COUNT", "order: changed");
+  await shot("7c_order");
+  await p.locator("button[id$='option--save']").click(); await wait(2500);
+  ok(!(await store("s.isDirty()")) && (await order()).startsWith("MSG_COUNT MEINS"), "order: saved", await order());
+  await tab(0);
+  ok((await firstRow("fields")) === "MSG_COUNT", "order: values tab", await firstRow("fields"));
+
   // ------------------------------------------------ compare with system
   await tab(0);
   await store("s.setValue(['MSG_COUNT'], '3')"); // unsaved value is compared
@@ -272,6 +293,10 @@ function unzip(sFile, sName) {
   ok(await p.locator("[id$='option--tech'] input:not([readonly]):not([type=search]):not([type=CheckBox]):visible").count() === 0 && await p.locator("button[id$='option--deleteOption']:visible").count() === 0, "read only: technical tab",
     await p.locator("[id$='option--tech'] input:not([readonly]):visible").evaluateAll(a => a.map(x => x.outerHTML.slice(0, 150))));
   await shot("11_readonly");
+  ok((await p.locator(".sapMMsgStrip:visible", { hasText: "OTHER_USER" }).innerText()).includes("Other User (OTHER_USER)"), "lock: name of the user");
+  await open("$AQO_DEMO/ZIF_AQO_BADI_TEST");
+  ok(await p.locator(".sapFDynamicPageTitle .zaqoBadiIcon:visible").count() === 1, "BAdI: icon");
+  await shot("11b_badi");
   await p.evaluate(() => { location.hash = "#/option/%252FABC%252FPACK/WITH_TASK"; }); await wait(2000);
   await tab(3);
   ok(await p.locator("a[id$='option--callLink']:visible").count() === 0 && (await p.locator("[id$='option--info']").innerText()).includes(T("does not exist", "Программы нет")), "info: no such program");

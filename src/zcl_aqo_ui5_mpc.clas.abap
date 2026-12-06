@@ -207,7 +207,7 @@ CLASS zcl_aqo_ui5_mpc IMPLEMENTATION.
 
   METHOD get_last_modified.
     " Change it together with the model
-    rv_last_modified = '20261204130000'.
+    rv_last_modified = '20261205130000'.
     DATA(lv_base) = super->get_last_modified( ).
     IF lv_base > rv_last_modified.
       rv_last_modified = lv_base.

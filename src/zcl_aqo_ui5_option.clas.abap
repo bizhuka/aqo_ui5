@@ -27,7 +27,8 @@ CLASS zcl_aqo_ui5_option DEFINITION
         created_name   TYPE string,
         prev_value_cnt TYPE i,
         caller         TYPE string,
-        locked_by      TYPE string,
+        locked_by      TYPE string,    " Name (LOGIN)
+        is_badi        TYPE abap_bool, " Option of ZCL_AQO_OPTION=>FIND_BADI
         version        TYPE string,
         can_edit       TYPE abap_bool,
         can_edit_head  TYPE abap_bool,
@@ -150,6 +151,7 @@ CLASS zcl_aqo_ui5_option DEFINITION
         menu_mode      TYPE string, " Initial = the same
         t_value        TYPE tt_new_value,
         t_setting      TYPE tt_new_setting,
+        field_order    TYPE string_table, " Names in the new order. Initial = the same
       END OF ts_change.
 
     CLASS-METHODS get_settings
@@ -243,6 +245,20 @@ CLASS zcl_aqo_ui5_option DEFINITION
     CLASS-METHODS _get_request_text
       IMPORTING iv_request     TYPE e070-trkorr
       RETURNING VALUE(rv_text) TYPE string.
+
+    "! Name (LOGIN), or LOGIN if the user has no name
+    CLASS-METHODS _get_user_text
+      IMPORTING iv_login       TYPE csequence
+      RETURNING VALUE(rv_text) TYPE string.
+
+    "! AQO keeps no "last saved by": the last change of a value
+    METHODS _get_last_change
+      RETURNING VALUE(rv_text) TYPE string.
+
+    METHODS _apply_order
+      IMPORTING it_order          TYPE string_table
+      RETURNING VALUE(rv_changed) TYPE abap_bool
+      RAISING   zcx_aqo_ui5.
 
     METHODS _load
       IMPORTING is_db_key TYPE zcl_aqo_helper=>ts_db_key
@@ -357,6 +373,28 @@ CLASS zcl_aqo_ui5_option IMPLEMENTATION.
       ORDER BY o~package_id, o~option_id
       INTO TABLE @DATA(lt_db).
 
+    " BAdI options (ZCL_AQO_OPTION=>FIND_BADI): the option is the interface, in the package of the interface
+    TYPES: BEGIN OF ts_intf,
+             devclass TYPE tadir-devclass,
+             obj_name TYPE tadir-obj_name,
+           END OF ts_intf.
+    DATA lt_intf TYPE STANDARD TABLE OF ts_intf WITH EMPTY KEY.
+    DATA lt_badi TYPE HASHED TABLE OF zcl_aqo_helper=>ts_db_key WITH UNIQUE KEY package_id option_id.
+    lt_intf = VALUE #( FOR ls_key IN lt_db ( devclass = ls_key-package_id
+                                            obj_name = ls_key-option_id ) ).
+    IF lt_intf IS NOT INITIAL.
+      SELECT devclass, obj_name
+        FROM tadir
+        FOR ALL ENTRIES IN @lt_intf
+        WHERE pgmid    = 'R3TR'
+          AND object   = 'INTF'
+          AND obj_name = @lt_intf-obj_name
+          AND devclass = @lt_intf-devclass
+        INTO TABLE @DATA(lt_intf_found).
+      lt_badi = VALUE #( FOR ls_found IN lt_intf_found ( package_id = ls_found-devclass
+                                                    option_id  = CONV #( ls_found-obj_name ) ) ).
+    ENDIF.
+
     " Find in values (the same way as in SAP GUI: case-insensitive substring)
     DATA lt_found TYPE HASHED TABLE OF zcl_aqo_helper=>ts_db_key WITH UNIQUE KEY package_id option_id.
     IF iv_search IS NOT INITIAL.
@@ -395,6 +433,8 @@ CLASS zcl_aqo_ui5_option IMPLEMENTATION.
                       created_name   = <ls_db>-created_name_txt
                       prev_value_cnt = <ls_db>-prev_value_cnt
                       caller         = lv_caller
+                      is_badi        = xsdbool( line_exists( lt_badi[ package_id = ls_db_key-package_id
+                                                                      option_id  = ls_db_key-option_id ] ) )
                       locked_by      = _get_locked_by( it_lock   = lt_lock
                                                        is_db_key = ls_db_key ) ) TO rt_option.
     ENDLOOP.
@@ -457,7 +497,8 @@ CLASS zcl_aqo_ui5_option IMPLEMENTATION.
                          can_edit       = _can_edit( )
                          needs_task     = _needs_task( )
                          locked_by      = _get_locked_by( it_lock   = _get_locks( )
-                                                          is_db_key = ls_db_key ) ).
+                                                          is_db_key = ls_db_key )
+                         is_badi        = xsdbool( line_exists( mt_field_value[ name = zcl_aqo_option=>mc_badi-table ] ) ) ).
     rs_option-can_edit_head = xsdbool( rs_option-can_edit = abap_true
                                    AND zcl_aqo_helper=>is_dev_mandt( ) = abap_true ).
 
@@ -627,6 +668,13 @@ CLASS zcl_aqo_ui5_option IMPLEMENTATION.
     IF lock( ) <> abap_true.
       MESSAGE ID sy-msgid TYPE 'S' NUMBER sy-msgno
          WITH sy-msgv1 sy-msgv2 sy-msgv3 sy-msgv4 INTO DATA(lv_message).
+      DATA(lv_locked_by) = _get_locked_by( it_lock   = _get_locks( )
+                                           is_db_key = CORRESPONDING #( ms_db_item ) ).
+      IF lv_locked_by IS NOT INITIAL.
+        lv_message = replace( val  = 'The option is locked by &1'(lkb)
+                              sub  = '&1'
+                              with = lv_locked_by ).
+      ENDIF.
       RAISE EXCEPTION TYPE zcx_aqo_ui5
         EXPORTING
           iv_text   = lv_message
@@ -639,7 +687,7 @@ CLASS zcl_aqo_ui5_option IMPLEMENTATION.
         IF is_change-version <> _get_version( ).
           RAISE EXCEPTION TYPE zcx_aqo_ui5
             EXPORTING
-              iv_text   = 'The option was changed by another user. Please reload it'(cnf)
+              iv_text   = condense( |{ 'The option was changed by another user. Please reload it'(cnf) } { _get_last_change( ) }| )
               iv_status = zcx_aqo_ui5=>mc_status-conflict.
         ENDIF.
 
@@ -664,7 +712,9 @@ CLASS zcl_aqo_ui5_option IMPLEMENTATION.
     DATA(lv_changed_head)    = _apply_header( is_change ).
     DATA(lv_changed_value)   = _apply_values( is_change-t_value ).
     DATA(lv_changed_setting) = _apply_settings( is_change-t_setting ).
-    IF lv_changed_head = abap_false AND lv_changed_value = abap_false AND lv_changed_setting = abap_false.
+    DATA(lv_changed_order)   = _apply_order( is_change-field_order ).
+    IF lv_changed_head = abap_false AND lv_changed_value = abap_false AND lv_changed_setting = abap_false
+       AND lv_changed_order = abap_false.
       rv_info = 'No changes'(noc).
       RETURN.
     ENDIF.
@@ -1323,9 +1373,66 @@ CLASS zcl_aqo_ui5_option IMPLEMENTATION.
       DATA(lv_offset) = cl_abap_elemdescr=>describe_by_data( is_db_key-package_id )->length / cl_abap_char_utilities=>charsize.
       CHECK condense( <ls_lock>-garg+lv_offset ) = is_db_key-option_id
         AND condense( <ls_lock>-garg(lv_offset) ) = is_db_key-package_id.
-      rv_user = <ls_lock>-guname.
+      rv_user = _get_user_text( <ls_lock>-guname ).
       RETURN.
     ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD _get_user_text.
+    CHECK iv_login IS NOT INITIAL.
+    rv_text = iv_login.
+    DATA lv_bname TYPE xubname.
+    CHECK strlen( iv_login ) <= cl_abap_elemdescr=>describe_by_data( lv_bname )->length / cl_abap_char_utilities=>charsize.
+    lv_bname = iv_login.
+
+    SELECT SINGLE name_textc
+      FROM user_addr
+      WHERE bname = @lv_bname
+      INTO @DATA(lv_name).
+    rv_text = COND #( WHEN lv_name IS INITIAL THEN iv_login
+                      ELSE |{ lv_name } ({ iv_login })| ).
+  ENDMETHOD.
+
+
+  METHOD _get_last_change.
+    DATA ls_last TYPE zcl_aqo_helper=>ts_history_value.
+    LOOP AT mt_field_value ASSIGNING FIELD-SYMBOL(<ls_field_value>).
+      DATA(ls_value) = _get_last( <ls_field_value> ).
+      IF ls_value-changed > ls_last-changed.
+        ls_last = ls_value.
+      ENDIF.
+    ENDLOOP.
+    CHECK ls_last-login IS NOT INITIAL.
+
+    rv_text = replace( val  = replace( val  = 'Last change of a value: &1, &2'(lcv)
+                                       sub  = '&1'
+                                       with = _get_user_text( ls_last-login ) )
+                       sub  = '&2'
+                       with = |{ ls_last-changed DATE = USER }| ).
+  ENDMETHOD.
+
+
+  METHOD _apply_order.
+    CHECK it_order IS NOT INITIAL.
+    _check_dev( ).
+
+    DATA lt_new LIKE mt_field_value.
+    LOOP AT it_order INTO DATA(lv_name).
+      " A field deleted in the same save is not there any more
+      READ TABLE mt_field_value INTO DATA(ls_field) WITH TABLE KEY name = to_upper( lv_name ).
+      CHECK sy-subrc = 0.
+      INSERT ls_field INTO TABLE lt_new.
+    ENDLOOP.
+
+    " Not in the list = at the end
+    LOOP AT mt_field_value INTO ls_field.
+      INSERT ls_field INTO TABLE lt_new.
+    ENDLOOP.
+
+    rv_changed = xsdbool( VALUE string_table( FOR ls_old IN mt_field_value ( CONV #( ls_old-name ) ) )
+                       <> VALUE string_table( FOR ls_now IN lt_new ( CONV #( ls_now-name ) ) ) ).
+    mt_field_value = lt_new.
   ENDMETHOD.
 
 

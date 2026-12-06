@@ -10,6 +10,7 @@ sap.ui.define([
 			busy: false,
 			loaded: false,
 			dirty: false,
+			orderDirty: false, // Drag & drop in the Technical tab
 			canSave: false,
 			header: {},
 			edit: { description: "", prevValueCnt: 0, menuMode: "0" },
@@ -121,6 +122,9 @@ sap.ui.define([
 					tech: toTech(o),
 					techOriginal: JSON.stringify(toTech(o)),
 					techDirty: false,
+					// Order: the model path /fields/N stays, the tables are sorted by "pos"
+					pos: 0,
+					posOriginal: 0,
 					meta: null,
 					value: null
 				};
@@ -130,6 +134,10 @@ sap.ui.define([
 					oField.original = JSON.stringify(oField.value);
 				}
 				return oField;
+			});
+			aResult.forEach((oField, i) => {
+				oField.pos = i;
+				oField.posOriginal = i;
 			});
 			this._model.setData(Object.assign(emptyState(), {
 				busy: true,
@@ -186,6 +194,35 @@ sap.ui.define([
 			this.touchTech(iField);
 		}
 
+		/**
+		 * New position of a field (drag & drop). Indexes of /fields, not of the sorted table
+		 * @param {int} iFrom moved field
+		 * @param {int} iTo the field at the drop position
+		 * @param {boolean} bAfter after it, otherwise before it
+		 */
+		moveField(iFrom, iTo, bAfter) {
+			const aFields = this._model.getProperty("/fields");
+			if (iFrom === iTo || !aFields[iFrom] || !aFields[iTo]) {
+				return;
+			}
+			const aOrder = aFields.map((o, i) => i).sort((a, b) => aFields[a].pos - aFields[b].pos);
+			aOrder.splice(aOrder.indexOf(iFrom), 1);
+			aOrder.splice(aOrder.indexOf(iTo) + (bAfter ? 1 : 0), 0, iFrom);
+			aOrder.forEach((iField, iPos) => {
+				aFields[iField].pos = iPos;
+			});
+			// The list bindings see the same objects: sort again
+			this._model.refresh(true);
+			this._model.setProperty("/orderDirty", aFields.some((o) => o.pos !== o.posOriginal));
+			this._updateDirty();
+		}
+
+		/** @returns {string[]} names in the new order, without deleted fields */
+		getOrder() {
+			return this._model.getProperty("/fields").filter((o) => !o.tech.deleted)
+				.sort((a, b) => a.pos - b.pos).map((o) => o.name);
+		}
+
 		/** Old errors are not valid any more (row numbers could be changed) */
 		_clearErrors(sName) {
 			const mErrors = this._model.getProperty("/errors");
@@ -208,7 +245,8 @@ sap.ui.define([
 		}
 
 		_updateDirty() {
-			const bDirty = this._model.getProperty("/fields").some((o) => o.dirty || o.techDirty) || this._isHeaderChanged();
+			const bDirty = this._model.getProperty("/fields").some((o) => o.dirty || o.techDirty) || this._isHeaderChanged()
+				|| this._model.getProperty("/orderDirty");
 			this._model.setProperty("/dirty", bDirty);
 			this._model.setProperty("/canSave", bDirty && this._model.getProperty("/header/CanEdit") === true);
 		}
@@ -252,6 +290,13 @@ sap.ui.define([
 					this.touchTech(i);
 				}
 			});
+			if (this._model.getProperty("/orderDirty")) {
+				this._model.getProperty("/fields").forEach((oField) => {
+					oField.pos = oField.posOriginal;
+				});
+				this._model.refresh(true);
+				this._model.setProperty("/orderDirty", false);
+			}
 			const oHeader = this._model.getProperty("/header");
 			this._model.setProperty("/edit", toEdit(oHeader));
 			this.setMessages([]);
@@ -292,7 +337,9 @@ sap.ui.define([
 				PrevValueCnt: Number(oData.edit.prevValueCnt),
 				MenuMode: oData.edit.menuMode === menuMode(oData.header) ? "" : oData.edit.menuMode,
 				FieldsJson: JSON.stringify({ DATA: aFields }),
-				SettingsJson: aSettings.length ? JSON.stringify({ DATA: aSettings }) : ""
+				// ORDER: all names, only after a drag & drop
+				SettingsJson: aSettings.length || oData.orderDirty
+					? JSON.stringify(Object.assign({ DATA: aSettings }, oData.orderDirty ? { ORDER: this.getOrder() } : {})) : ""
 			}, this._key);
 		}
 

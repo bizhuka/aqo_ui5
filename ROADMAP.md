@@ -1,6 +1,6 @@
 # Roadmap: web editor compared with the GUI
 
-Status 0.5.0. Compared with the SAP GUI editor (tcode `ZAQO`) and the old BSP editor (branch `v1-bsp`).
+Status 0.5.1. Compared with the SAP GUI editor (tcode `ZAQO`) and the old BSP editor (branch `v1-bsp`).
 **done**, **partly** (what is missing in the last column), **other way** (the web solves it differently), **open**, **not planned**.
 
 ## Options
@@ -10,7 +10,7 @@ Status 0.5.0. Compared with the SAP GUI editor (tcode `ZAQO`) and the old BSP ed
 | Recently opened, structure search (folders by package), all options | done | tabs Recent / Tree / All, sort, group, filter |
 | Search in descriptions and in values | done | |
 | Scan of runtime code (free search) | open | |
-| Create an option | open | use the GUI |
+| Create an option | other way | by the program that uses it (GUI, background or Eclipse ADT `F9`), development client only |
 | Delete an option | done | confirmation + task, development client only |
 | Link to an option, e-mail | done | Share |
 | Viewer mode by URL | partly | by authorization only |
@@ -39,7 +39,7 @@ Status 0.5.0. Compared with the SAP GUI editor (tcode `ZAQO`) and the old BSP ed
 | Older versions of the other system | open | the current remote version only |
 | Compare the whole option of 2 dates | open | field by field |
 | Option as JSON, import, compare with a file | not planned | Excel export of a table instead |
-| 3-way merge, patch files | not planned | |
+| 3-way merge, patch files | not planned | tools for text files: AQO compares 2 versions and restores 1 value |
 
 ## Field settings (development client)
 
@@ -49,7 +49,7 @@ Status 0.5.0. Compared with the SAP GUI editor (tcode `ZAQO`) and the old BSP ed
 | Field catalog of a table: kind, unique, key, per column description / TABLE-FIELD / F4 table, nested tables | done | the program declaration wins at the next run, as in the GUI |
 | Delete a field | done | undo until save |
 | Add a field, add / remove a column of a table | not planned | |
-| Order of the fields (drag & drop) | open | |
+| Order of the fields (drag & drop) | done | Technical tab |
 | DDIC drilldown, kind of a column | not planned | |
 
 ## Transport, usage, other
@@ -64,5 +64,5 @@ Status 0.5.0. Compared with the SAP GUI editor (tcode `ZAQO`) and the old BSP ed
 | Hooks `BEFORE_OPTION_SAVE` | done | `IV_IN_EDITOR = X`, no dialogs |
 | Declaration check (deleted / inserted / changed fields of the program) | open | |
 | Attachments (OAOR) | open | |
-| BAdI options (own icon) | open | |
+| BAdI options (own icon) | done | tree, lists, title |
 | English, Russian, online help | done | |

@@ -89,6 +89,11 @@ CLASS ltc_option DEFINITION FINAL FOR TESTING DURATION SHORT RISK LEVEL HARMLESS
     METHODS catalog_save       FOR TESTING RAISING cx_static_check.
     METHODS catalog_errors     FOR TESTING RAISING cx_static_check.
     METHODS catalog_duplicates FOR TESTING RAISING cx_static_check.
+    METHODS field_order        FOR TESTING RAISING cx_static_check.
+    METHODS conflict_user      FOR TESTING RAISING cx_static_check.
+    METHODS user_text          FOR TESTING RAISING cx_static_check.
+    METHODS badi_option        FOR TESTING RAISING cx_static_check.
+    METHODS no_create_on_web   FOR TESTING RAISING cx_static_check.
 
     METHODS _catalog
       IMPORTING io_option         TYPE REF TO zcl_aqo_ui5_option OPTIONAL
@@ -329,6 +334,110 @@ CLASS ltc_option IMPLEMENTATION.
     ls_change = _change( lo_option ).
     ls_change-description = `New text`.
     _expect_status( io_option = lo_option is_change = ls_change iv_status = 403 ).
+  ENDMETHOD.
+
+
+  METHOD field_order.
+    _insert( ms_opt ).
+    DATA(lo_option) = _open( ).
+    DATA(ls_change) = _change( lo_option ).
+    " Not all names: the rest stays at the end. Unknown names are ignored
+    ls_change-field_order = VALUE #( ( `AAA_LAST` ) ( `zzz_first` ) ( `UNKNOWN` ) ( `SUM` ) ).
+    lo_option->save_changes( ls_change ).
+
+    cl_abap_unit_assert=>assert_equals(
+      act = concat_lines_of( table = VALUE string_table( FOR ls_field IN _open( )->get_fields( ) ( ls_field-name ) ) sep = ` ` )
+      exp = `AAA_LAST ZZZ_FIRST SUM T_ROW RAW` ).
+
+    " The same order again = no change
+    lo_option = _open( ).
+    ls_change = _change( lo_option ).
+    ls_change-field_order = VALUE #( ( `AAA_LAST` ) ( `ZZZ_FIRST` ) ( `SUM` ) ( `T_ROW` ) ( `RAW` ) ).
+    cl_abap_unit_assert=>assert_equals( act = lo_option->save_changes( ls_change )
+                                        exp = 'No changes'(noc) ).
+
+    " DEV only
+    _set_dev( abap_false ).
+    _insert( ms_opt ).
+    lo_option = _open( ).
+    ls_change = _change( lo_option ).
+    ls_change-field_order = VALUE #( ( `SUM` ) ).
+    _expect_status( io_option = lo_option is_change = ls_change iv_status = 403 ).
+  ENDMETHOD.
+
+
+  METHOD conflict_user.
+    _insert( ms_opt ).
+    DATA(lo_option) = _open( ).
+    DATA(ls_change) = _change( io_option = lo_option
+                               iv_name   = `SUM`
+                               iv_value  = `{"DATA":"77.00"}` ).
+    ls_change-version = `OLD`.
+    TRY.
+        lo_option->save_changes( ls_change ).
+        cl_abap_unit_assert=>fail( 'No conflict' ).
+      CATCH zcx_aqo_ui5 INTO DATA(lo_error).
+        cl_abap_unit_assert=>assert_equals( act = lo_error->mv_status exp = 409 ).
+        " Login of the last change of a value (_INSERT: OLD_USER, 01.01.2020)
+        cl_abap_unit_assert=>assert_char_cp( act = lo_error->get_text( ) exp = '*OLD_USER*' ).
+    ENDTRY.
+  ENDMETHOD.
+
+
+  METHOD user_text.
+    SELECT SINGLE name_textc FROM user_addr WHERE bname = @sy-uname INTO @DATA(lv_name).
+    cl_abap_unit_assert=>assert_equals( act = zcl_aqo_ui5_option=>_get_user_text( sy-uname )
+                                        exp = COND string( WHEN lv_name IS INITIAL THEN sy-uname
+                                                           ELSE |{ lv_name } ({ sy-uname })| ) ).
+    cl_abap_unit_assert=>assert_equals( act = zcl_aqo_ui5_option=>_get_user_text( 'NO_SUCH_USER_1' )
+                                        exp = `NO_SUCH_USER_1` ).
+    cl_abap_unit_assert=>assert_initial( zcl_aqo_ui5_option=>_get_user_text( `` ) ).
+  ENDMETHOD.
+
+
+  METHOD badi_option.
+    _insert( ms_opt ).
+    cl_abap_unit_assert=>assert_false( _open( )->get_header( )-is_badi ).
+
+    " Option of ZCL_AQO_OPTION=>FIND_BADI
+    TYPES: BEGIN OF ts_badi_line,
+             badi_class_active TYPE os_boolean,
+             badi_class_impl   TYPE seoclsname,
+           END OF ts_badi_line,
+           BEGIN OF ts_badi,
+             badi_table_vals TYPE STANDARD TABLE OF ts_badi_line WITH EMPTY KEY,
+           END OF ts_badi.
+    go_env->clear_doubles( ).
+    _set_dev( abap_true ).
+    DATA lt_field TYPE zcl_aqo_helper=>tt_field_value.
+    DATA(ls_badi) = VALUE ts_badi( ).
+    DATA(ls_field) = VALUE zcl_aqo_helper=>ts_field_value( value = VALUE #( ( changed = sy-datum login = sy-uname h_value = `[]` ) ) ).
+    ls_field-field_desc = zcl_eui_type=>get_field_desc( iv_field_name = 'BADI_TABLE_VALS'
+                                                        iv_data       = ls_badi-badi_table_vals ).
+    INSERT ls_field INTO TABLE lt_field.
+    DATA lt_db TYPE STANDARD TABLE OF ztaqo_option.
+    APPEND VALUE #( package_id = mc_key-package_id option_id = mc_key-option_id prev_value_cnt = 5 ) TO lt_db ASSIGNING FIELD-SYMBOL(<ls_db>).
+    CALL TRANSFORMATION id SOURCE field_opt = lt_field RESULT XML <ls_db>-fields.
+    go_env->insert_test_data( lt_db ).
+
+    cl_abap_unit_assert=>assert_true( _open( )->get_header( )-is_badi ).
+  ENDMETHOD.
+
+
+  METHOD no_create_on_web.
+    " Runs in the UI5 mode (see UI5_MODE): a new option is not created
+    DATA(ls_new) = ms_opt.
+    TRY.
+        zcl_aqo_option=>create( iv_package_id = mc_key-package_id
+                                iv_option_id  = 'UNIT_TEST_NEW'
+                                ir_data       = REF #( ls_new ) ).
+        cl_abap_unit_assert=>fail( 'Created' ).
+      CATCH zcx_aqo_exception INTO DATA(lo_error).
+        cl_abap_unit_assert=>assert_char_cp( act = lo_error->get_text( ) exp = '*UNIT_TEST_NEW*' ).
+    ENDTRY.
+
+    SELECT COUNT(*) FROM ztaqo_option WHERE option_id = 'UNIT_TEST_NEW'.
+    cl_abap_unit_assert=>assert_equals( act = sy-dbcnt exp = 0 ).
   ENDMETHOD.
 
 

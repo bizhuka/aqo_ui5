@@ -31,7 +31,7 @@ const ok = (b, s, extra) => { if (!b) fails++; console.log((b ? "ok   " : "FAIL 
   ok(await p.locator("[id$='options--recent'] li.sapMLIB:not(.sapMListNoData)").count() === 0, "nothing was opened yet");
   await tabs.nth(2).click(); await wait(500);
   const all = () => p.locator("[id$='options--list'] li").allInnerTexts().then(a => a.map(x => x.replace(/\s+/g, " ").trim()));
-  ok((await all())[0] === "$TMP STRUCT_OPT Demo of ZAQO_TESTER" && (await all())[2] === "ZPT_002 MAIN", "list without groups", await all());
+  ok((await all())[1] === "$TMP STRUCT_OPT Demo of ZAQO_TESTER" && (await all())[3] === "ZPT_002 MAIN", "list without groups", await all());
   // sort + group
   await p.locator("button[id$='options--sort']").click(); await wait(900);
   await p.locator(".sapMDialog li:visible", { hasText: RU ? "По настройке" : "By option" }).click(); await wait(300);
@@ -40,7 +40,7 @@ const ok = (b, s, extra) => { if (!b) fails++; console.log((b ? "ok   " : "FAIL 
   await p.locator("button[id$='options--group']").click(); await wait(900);
   await p.locator(".sapMDialog li:visible", { hasText: RU ? "Папка пакетов" : "Package folder" }).click(); await wait(300);
   await p.locator(".sapMDialog button:visible", { hasText: /^(OK|ОК)$/ }).click(); await wait(900);
-  ok((await all()).slice(4, 7).join("|") === "ZPT|ZPT_003 DEFAULT Time management|ZPT_002 MAIN", "grouped by folder", await all());
+  ok((await all()).slice(6, 9).join("|") === "ZPT|ZPT_003 DEFAULT Time management|ZPT_002 MAIN", "grouped by folder", await all());
   await shot("1b_group");
   // filter
   await p.locator("button[id$='options--filter']").click(); await wait(900);
@@ -51,11 +51,11 @@ const ok = (b, s, extra) => { if (!b) fails++; console.log((b ? "ok   " : "FAIL 
   ok(await p.locator("[id$='options--filterInfo']:visible").count() === 1, "filter is shown");
   await shot("1c_filter");
   await p.locator("[id$='options--filterInfo'] .sapUiIcon").first().click(); await wait(700);
-  ok(await p.locator(".sapMDialog:visible").count() === 0 && (await all()).length === 11, "filter is cleared", await all());
+  ok(await p.locator(".sapMDialog:visible").count() === 0 && (await all()).length === 13, "filter is cleared", await all());
   await p.evaluate(() => localStorage.removeItem("zaqo.ui5.list"));
   await p.reload(); await p.waitForSelector("text=STRUCT_OPT", { timeout: 60000 }); await wait(700);
-  ok((await all()).length === 6, "the last tab is opened again", await all());
-  ok(await p.locator(".sapMList li.sapMLIB:not(.sapMGHLI):not(.sapMListNoData)").count() === 6, "6 options");
+  ok((await all()).length === 7, "the last tab is opened again", await all());
+  ok(await p.locator(".sapMList li.sapMLIB:not(.sapMGHLI):not(.sapMListNoData)").count() === 7, "7 options");
   await shot("1_list");
   await p.fill("input[type=search]", "with_t"); await wait(500);
   ok(await p.locator(".sapMList li.sapMLIB:not(.sapMGHLI):not(.sapMListNoData)").count() === 1, "filter", await p.locator(".sapMList li.sapMLIB:not(.sapMGHLI):not(.sapMListNoData)").count());
@@ -372,7 +372,7 @@ const ok = (b, s, extra) => { if (!b) fails++; console.log((b ? "ok   " : "FAIL 
   const tree = () => p.locator("[id$='options--tree'] li").allInnerTexts().then(a => a.map(s => s.replace(/\s+/g, " ").trim()).filter(s => s));
   await tab(); await wait(800);
   const t1 = await tree();
-  ok(t1.join("|") === "$TMP (1)|/ABC/PACK (1)|ZPT (2)|ZPY (1)|ZVIEW (1)|ZVIEW READ_ONLY", "tree: current option is opened", t1);
+  ok(t1.join("|") === "$AQO (1)|$TMP (1)|/ABC/PACK (1)|ZPT (2)|ZPY (1)|ZVIEW (1)|ZVIEW READ_ONLY", "tree: current option is opened", t1);
   await p.locator("[id$='options--tree'] li", { hasText: "ZPT (2)" }).click(); await wait(600);
   ok((await tree()).join("|").includes("ZPT (2)|ZPT_002 MAIN|ZPT_003 DEFAULT|ZPY"), "tree: folder", await tree());
   await shot("16_tree");
@@ -383,7 +383,7 @@ const ok = (b, s, extra) => { if (!b) fails++; console.log((b ? "ok   " : "FAIL 
   await p.fill("input[type=search]", "payroll"); await wait(700);
   ok((await tree()).join("|") === "ZPY (1)|ZPY047 REPORT", "tree: search", await tree());
   await p.fill("input[type=search]", ""); await wait(700);
-  ok((await tree()).join("|") === "$TMP (1)|/ABC/PACK (1)|ZPT (2)|ZPT_002 MAIN|ZPT_003 DEFAULT|ZPY (1)|ZVIEW (1)|ZVIEW READ_ONLY", "tree: folders after the search", await tree());
+  ok((await tree()).join("|") === "$AQO (1)|$TMP (1)|/ABC/PACK (1)|ZPT (2)|ZPT_002 MAIN|ZPT_003 DEFAULT|ZPY (1)|ZVIEW (1)|ZVIEW READ_ONLY", "tree: folders after the search", await tree());
   await p.locator("[id$='options--tree'] li", { hasText: "ZPT (2)" }).click(); await wait(600);
   ok(!(await tree()).join("|").includes("ZPT_002"), "tree: collapse", await tree());
   await p.locator("[id$='options--tree'] li", { hasText: "ZPT (2)" }).locator(".sapMTreeItemBaseExpander").click(); await wait(600);

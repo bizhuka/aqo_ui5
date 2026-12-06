@@ -26,7 +26,7 @@ const MIME = {
 const SETS = {
 	Settings: ["Setting", "Id", "Id IsDev:b CanEdit:b UserName SysId Client"],
 	Options: ["Option", "PackageId OptionId", "PackageId OptionId PackageText Description CreatedDate CreatedBy CreatedName PrevValueCnt:i "
-		+ "Caller LockedBy Version CanEdit:b CanEditHead:b NeedsTask:b MenuMode CallProgram CallInclude CallLine:i CallBlock CallUrl SearchValue"],
+		+ "Caller LockedBy IsBadi:b Version CanEdit:b CanEditHead:b NeedsTask:b MenuMode CallProgram CallInclude CallLine:i CallBlock CallUrl SearchValue"],
 	Fields: ["Field", "PackageId OptionId Name", "PackageId OptionId Name Position:i Label UiType Rollname IsEditable:b CanEdit:b Error HistoryCnt:i "
 		+ "Changed ChangedBy MetaJson ValueJson CatalogJson"],
 	History: ["HistoryItem", "PackageId OptionId Name Position", "PackageId OptionId Name Position:i Changed ChangedBy IsCurrent:b Error ValueJson"],
@@ -85,13 +85,15 @@ FIELDS.filter((o) => o.PackageId === "ZVIEW").forEach((o) => {
 const OPTIONS = [
 	{ PackageId: "$TMP", OptionId: "STRUCT_OPT", Description: "Demo of ZAQO_TESTER", Caller: "ZAQO_TESTER" },
 	{ PackageId: "/ABC/PACK", OptionId: "WITH_TASK", PackageText: "Namespace", Description: "Needs a transport task", NeedsTask: true },
-	{ PackageId: "ZVIEW", OptionId: "READ_ONLY", Description: "Without authorization", CanEdit: false, LockedBy: "OTHER_USER" },
+	{ PackageId: "ZVIEW", OptionId: "READ_ONLY", Description: "Without authorization", CanEdit: false, LockedBy: "Other User (OTHER_USER)" },
+	// ZCL_AQO_OPTION=>FIND_BADI
+	{ PackageId: "$AQO_DEMO", OptionId: "ZIF_AQO_BADI_TEST", Description: "Active implementations", IsBadi: true },
 	// For the tree
 	{ PackageId: "ZPT_003", OptionId: "DEFAULT", Description: "Time management" },
 	{ PackageId: "ZPT_002", OptionId: "MAIN" },
 	{ PackageId: "ZPY047", OptionId: "REPORT", Description: "Payroll" }
 ].map((o) => Object.assign({
-	PackageText: "", CreatedDate: "2022-10-19", CreatedBy: "DEVELOPER", CreatedName: "Developer Name", PrevValueCnt: 5, Caller: "", LockedBy: "",
+	PackageText: "", CreatedDate: "2022-10-19", CreatedBy: "DEVELOPER", CreatedName: "Developer Name", PrevValueCnt: 5, Caller: "", LockedBy: "", IsBadi: false,
 	Version: "1", CanEdit: true, CanEditHead: o.CanEdit !== false, NeedsTask: false, SearchValue: "",
 	MenuMode: "0", CallProgram: "", CallInclude: "", CallLine: 0, CallBlock: "", CallUrl: ""
 }, o));
@@ -254,7 +256,8 @@ function check(oChange) {
 		throw new MockError(403, [{ message: "No authorization to change options" }]);
 	}
 	if (oOption.Version !== oChange.Version) {
-		throw new MockError(409, [{ message: "The option was changed by another user. Please reload it" }]);
+		throw new MockError(409, [{ message: "The option was changed by another user. Please reload it "
+			+ "Last change of a value: Other User (OTHER_USER), 01/09/2026" }]);
 	}
 	if (oOption.NeedsTask && !/^MOCK/.test(oChange.Task)) {
 		throw new MockError(400, [{ message: "Please select a transport task" }]);
@@ -277,6 +280,8 @@ function save(oChange) {
 	const oOption = check(oChange);
 	const aValues = JSON.parse(oChange.FieldsJson).DATA;
 	const aSettings = oChange.SettingsJson ? JSON.parse(oChange.SettingsJson).DATA : [];
+	// Drag & drop: all names in the new order
+	const aOrder = oChange.SettingsJson ? JSON.parse(oChange.SettingsJson).ORDER || [] : [];
 	const aMessages = [];
 	aSettings.forEach((o) => {
 		if (!o.DELETED && !o.LABEL.trim()) {
@@ -334,6 +339,14 @@ function save(oChange) {
 			}
 		}
 	});
+	if (aOrder.length) {
+		const aOwn = FIELDS.filter((o) => same(o, oChange)).sort((a, b) => a.Position - b.Position);
+		aOrder.map((s) => aOwn.find((o) => o.Name === s)).filter(Boolean)
+			.concat(aOwn.filter((o) => !aOrder.includes(o.Name)))
+			.forEach((o, i) => {
+				o.Position = i + 1;
+			});
+	}
 	oOption.MenuMode = oChange.MenuMode || oOption.MenuMode;
 	oOption.Description = oChange.Description;
 	oOption.PrevValueCnt = oChange.PrevValueCnt;

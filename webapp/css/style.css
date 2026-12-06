@@ -86,3 +86,6 @@
 .zaqoItemPackage.sapMText { font-weight: bold; width: 9.5rem; padding-right: 0.5rem; box-sizing: border-box; }
 .zaqoItemDetail.sapMText, .zaqoItemInfo.sapMText { color: var(--zaqo_sapContent_LabelColor, #556b82); font-size: 0.75rem; max-width: 100%; }
 .zaqoItemDetail.sapMText { padding-top: 0.125rem; }
+/* Order of the fields: only this handle is dragged */
+.zaqoDragHandle { cursor: grab; user-select: none; }
+.zaqoDragHandle .sapMObjStatusIcon { color: var(--sapContent_LabelColor, #556b82); }

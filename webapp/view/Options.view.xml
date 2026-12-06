@@ -32,6 +32,8 @@
 							</HBox>
 							<HBox alignItems="Center" width="100%" visible="{= ${view>folder} === undefined }" class="zaqoTreeRow">
 								<Text text="{view>PackageId}" wrapping="false" width="9rem" class="sapUiTinyMarginEnd"/>
+								<core:Icon src="sap-icon://puzzle" color="Marker" tooltip="{i18n>badiOption}" visible="{= ${view>IsBadi} === true }"
+									class="sapUiTinyMarginEnd zaqoBadiIcon"/>
 								<Text text="{view>OptionId}" wrapping="false" class="zaqoTreeOption"/>
 								<core:Icon src="sap-icon://locked" color="Critical" tooltip="{view>LockedBy}" class="sapUiTinyMarginBegin"
 									visible="{= !!${view>LockedBy} }"/>
