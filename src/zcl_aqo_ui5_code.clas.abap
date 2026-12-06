@@ -22,7 +22,7 @@ CLASS zcl_aqo_ui5_code DEFINITION
       tt_usage TYPE STANDARD TABLE OF ts_usage WITH EMPTY KEY.
 
     "! @parameter iv_program | Main program (could be initial)
-    "! @parameter rv_url | adt://R1S/sap/bc/adt/..., initial = no such code in this system
+    "! @parameter rv_url | adt://<SID>/sap/bc/adt/..., initial = no such code in this system
     CLASS-METHODS get_adt_url
       IMPORTING iv_program    TYPE csequence OPTIONAL
                 iv_include    TYPE csequence

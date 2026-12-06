@@ -19,7 +19,7 @@ CLASS zcl_aqo_ui5_remote DEFINITION
         name        TYPE string,
         position    TYPE i,
         label       TYPE string,
-        system      TYPE string,    " R1Q/500
+        system      TYPE string,    " <SID>/<client>
         in_local    TYPE abap_bool,
         in_remote   TYPE abap_bool,
         same_type   TYPE abap_bool, " The same declaration
